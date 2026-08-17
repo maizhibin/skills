@@ -61,12 +61,15 @@ cp -r md-to-pdf ~/.claude/skills/
 
 ```text
 skills/                  # 本仓库
+├── AGENTS.md            # 给所有 coding agent 的仓库约定
+├── CLAUDE.md            # Claude Code 补充（插件市场）
 ├── README.md            # 英文
 ├── README.zh-CN.md      # 中文
 ├── LICENSE
 ├── .claude-plugin/      # Claude Code marketplace 清单
 └── md-to-pdf/           # 一个 skill
-    ├── SKILL.md         # 必需：frontmatter + 给 agent 的说明
+    ├── SKILL.md         # 必需：英文说明（agent 默认加载）
+    ├── SKILL.zh-CN.md   # 中文说明（步骤相同）
     ├── requirements.txt
     └── scripts/
 ```

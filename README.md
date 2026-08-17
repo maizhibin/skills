@@ -61,12 +61,15 @@ cp -r md-to-pdf ~/.claude/skills/
 
 ```text
 skills/                  # this repository
+├── AGENTS.md            # instructions for all coding agents
+├── CLAUDE.md            # Claude Code extras (plugin marketplace)
 ├── README.md            # English
 ├── README.zh-CN.md      # Chinese
 ├── LICENSE
 ├── .claude-plugin/      # Claude Code marketplace manifest
 └── md-to-pdf/           # one skill
-    ├── SKILL.md         # required: frontmatter + agent instructions
+    ├── SKILL.md         # required: English instructions for agents
+    ├── SKILL.zh-CN.md   # Chinese instructions (same steps)
     ├── requirements.txt
     └── scripts/
 ```

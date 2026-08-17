@@ -1,77 +1,76 @@
 ---
 name: md-to-pdf
-description: >-
-  Convert Markdown (.md) documents to PDF via HTML and Chrome headless print,
-  with Chinese font and table support. Use when the user asks to export, convert,
-  generate, or print a Markdown file as PDF (输出为PDF / 转成PDF / md转pdf / markdown to pdf).
+description: "Convert Markdown (.md) documents to PDF via HTML and Chrome headless print, with Chinese font and table support. Use when the user asks to export, convert, generate, or print a Markdown file as PDF (输出为PDF / 转成PDF / md转pdf / markdown to pdf)."
 license: MIT
-compatibility: >-
-  Requires Python 3.9+, the `markdown` package (`pip install markdown`),
-  and Google Chrome or Chromium. Works on macOS, Linux, and Windows.
+compatibility: "Requires Python 3.9+, the markdown package (pip install markdown), and Google Chrome or Chromium. Works on macOS, Linux, and Windows."
 metadata:
   author: maizhibin
   version: "1.0.0"
+
 ---
 
-# Markdown → PDF
+# Markdown to PDF
 
-将 `.md` 转为 PDF：Markdown → HTML（含表格样式）→ Chrome `--print-to-pdf`。
+English | [中文](./SKILL.zh-CN.md)
 
-Convert `.md` to PDF: Markdown → HTML (tables styled) → Chrome `--print-to-pdf`.
+Convert `.md` to PDF: Markdown -> HTML (with table styles) -> Chrome `--print-to-pdf`.
 
-## 何时使用 / When to use
+Chinese instructions are in [SKILL.zh-CN.md](./SKILL.zh-CN.md) in this skill directory. Follow that file when the user writes in Chinese; the procedure is the same.
 
-用户提到以下意图时执行本 skill：
+## When to use
 
-- 「输出为 PDF」「转成 PDF」「生成 PDF」「导出 PDF」
-- 「md to pdf」「markdown 转 pdf」「markdown to pdf」
+Run this skill when the user wants to:
 
-## 执行步骤 / Steps
+- export / convert / generate / print Markdown as PDF
+- "md to pdf" / "markdown to pdf"
+- 输出为 PDF / 转成 PDF / 生成 PDF / 导出 PDF / md转pdf
 
-1. 确认目标 Markdown 路径；未指定输出时，默认与 `.md` 同目录、同名 `.pdf`。
-2. **优先执行本 skill 自带脚本**（不要重写转换逻辑）。
+## Steps
 
-脚本在 **本 skill 目录**（即本 `SKILL.md` 所在文件夹）下的 `scripts/md_to_pdf.py`，不是当前项目根目录。Agent 的 shell CWD 通常是用户项目，因此必须用 skill 目录的绝对路径调用：
+1. Confirm the input Markdown path. If no output path is given, write a `.pdf` with the same name in the same directory.
+2. **Run the bundled script** (do not rewrite the conversion logic).
+
+The script is `scripts/md_to_pdf.py` in **this skill directory** (the folder that contains this `SKILL.md`), not the project root. The agent shell CWD is usually the user project, so call the script with an absolute path:
 
 ```bash
 SKILL_DIR="<absolute path of the directory containing this SKILL.md>"
 python3 "$SKILL_DIR/scripts/md_to_pdf.py" "<input.md>" -o "<output.pdf>"
 ```
 
-Windows（PowerShell）：
+Windows (PowerShell):
 
 ```powershell
 $SKILL_DIR = "<absolute path of the directory containing this SKILL.md>"
 python "$SKILL_DIR\scripts\md_to_pdf.py" "<input.md>" -o "<output.pdf>"
 ```
 
-若本机没有 `python3`，改用 `python`。
+If `python3` is missing, use `python`.
 
-3. 若报缺少 `markdown`：
+3. If the `markdown` package is missing:
 
 ```bash
 python3 -m pip install markdown
-# 或项目虚拟环境：
+# or in a project venv:
 .venv/bin/pip install markdown
 ```
 
-依赖也写在本 skill 的 `requirements.txt`。装好后用同一 Python 再跑脚本。
+Dependencies are listed in `requirements.txt` in this skill directory. Re-run with the same Python after installing.
 
-4. 若报找不到 Chrome：提示安装 Google Chrome / Chromium，或加 `--chrome "/path/to/chrome"`。
-5. 完成后告知生成的 PDF 绝对路径；不要主动提交 git。
+4. If Chrome is not found: ask the user to install Google Chrome / Chromium, or pass `--chrome "/path/to/chrome"`.
+5. Tell the user the absolute path of the generated PDF. Do not commit it unless asked.
 
-## 常用参数 / Options
+## Options
 
-| 参数 | 说明 |
+| Option | Meaning |
 | --- | --- |
-| `markdown` | 必填，输入 `.md` 路径 |
-| `-o` / `--output` | 可选，输出 `.pdf`（默认同名同目录） |
-| `--keep-html` | 保留中间 HTML，便于排查排版 |
-| `--chrome` | 指定 Chrome/Chromium 可执行文件 |
+| `markdown` | Required. Input `.md` path |
+| `-o` / `--output` | Optional. Output `.pdf` (default: same name, same directory) |
+| `--keep-html` | Keep the intermediate HTML for layout debugging |
+| `--chrome` | Path to the Chrome / Chromium binary |
 
-## 注意 / Notes
+## Notes
 
-- 需要本机 Chrome/Chromium；排版依赖系统中文字体（如 PingFang SC / Noto Sans SC / Microsoft YaHei）。
-- 脚本已处理中文路径编码；不要改用不支持中文路径的临时方案。
-- 不要把路径写死成某个产品的安装目录（例如 `~/.cursor/skills/`）。本 skill 可能被安装到 Claude Code、Codex、OpenCode、Cursor 等不同位置，一律以本 `SKILL.md` 所在目录为准。
-- 若当前仓库已有本地 `scripts/md_to_pdf.py`，仍用本 skill 自带脚本；仅当用户明确要求用仓库脚本时再改用本地版。
+- Requires local Chrome / Chromium. Layout depends on system Chinese fonts (PingFang SC / Noto Sans SC / Microsoft YaHei).
+- The script already encodes Chinese paths correctly. Do not switch to a workaround that breaks Chinese paths.
+- Do not hardcode a product-specific install path (for example `~/.cursor/skills/`). This skill may live under Claude Code, Codex, OpenCode, Cursor, or similar. Always resolve paths from the directory that contains this `SKILL.md`.
+- If the current repo also has a local `scripts/md_to_pdf.py`, still use this skill's script unless the user explicitly asks to use the repo copy.

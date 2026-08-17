@@ -1,0 +1,19 @@
+{
+  "name": "maizhibin-skills",
+  "owner": {
+    "name": "maizhibin"
+  },
+  "metadata": {
+    "description": "Cross-agent skills for Claude Code, Codex, Cursor, OpenCode, and other Agent Skills compatible tools",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "agent-skills",
+      "description": "Reusable agent skills, including Markdown to PDF conversion with Chinese font and table support",
+      "source": "./",
+      "strict": false,
+      "skills": ["./md-to-pdf"]
+    }
+  ]
+}

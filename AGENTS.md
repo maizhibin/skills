@@ -31,6 +31,26 @@ Human docs: [README.md](./README.md) (English) and [README.zh-CN.md](./README.zh
 - Do not commit or push unless the user asks.
 - Do not hardcode product install paths such as `~/.cursor/skills/` or `~/.claude/skills/`. A skill may be copied or symlinked anywhere.
 
+## Before commit: security review
+
+If the change set includes **executable skill code**, finish a security review **before** `git commit`. Docs-only edits (README, `SKILL.md` / `SKILL.zh-CN.md` with no new commands) do not need this gate.
+
+Treat these as executable (in-scope):
+
+- anything under a skill's `scripts/`
+- other runnable files added to a skill (`.py`, `.sh`, `.js`, `.mjs`, `.ts`, and similar)
+- `SKILL.md` / `SKILL.zh-CN.md` edits that add new shell, Python, or other commands the agent is told to run
+
+Review at least:
+
+- command injection (user paths interpolated into a shell)
+- path traversal and writes outside the intended output path
+- unexpected network calls
+- secret or credential leakage
+- `subprocess` / `eval` / dynamic code execution
+
+Do not commit until the user has seen the findings (or that there were none). Do not skip the review because the skill is "only for local use".
+
 ## Authoring a skill
 
 Follow [agentskills.io/specification](https://agentskills.io/specification).
@@ -78,3 +98,4 @@ python3 "$SKILL_DIR/scripts/<script>.py" ...
 - [ ] `.claude-plugin/marketplace.json` updated
 - [ ] Both READMEs updated
 - [ ] `npx skills add . --list` shows the new skill
+- [ ] If `scripts/` or other executable code changed: security review done, user saw the result

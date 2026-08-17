@@ -4,6 +4,10 @@ This is a cross-agent **skill package**. Follow [AGENTS.md](./AGENTS.md) for lay
 
 This file only covers Claude Code.
 
+## Before commit
+
+If a skill's `scripts/` or other executable code changed, run a security review and show findings to the user **before** committing. See [AGENTS.md](./AGENTS.md) ("Before commit: security review"). Docs-only changes skip this gate.
+
 ## Plugin marketplace
 
 Manifest: `.claude-plugin/marketplace.json`.

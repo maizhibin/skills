@@ -1,20 +1,26 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""将 Markdown 转为 PDF（Markdown → HTML → Chrome 无头打印）。
+"""Convert Markdown to PDF (Markdown -> HTML -> Chrome headless print).
 
-依赖：
-  - Python 包 markdown：pip install markdown
-  - 本机已安装 Google Chrome / Chromium（常见路径可自动探测）
+将 Markdown 转为 PDF（Markdown -> HTML -> Chrome 无头打印）。
 
-示例：
-  python scripts/md_to_pdf.py docs/报告.md
+CLI messages default to English. Chinese is used only when the system locale
+is Chinese, or when --lang zh is passed.
+
+Dependencies:
+  - Python package markdown: pip install markdown
+  - Local Google Chrome / Chromium (common paths are auto-detected)
+
+Examples:
+  python scripts/md_to_pdf.py docs/report.md
   python scripts/md_to_pdf.py docs/报告.md -o out/报告.pdf
-  python scripts/md_to_pdf.py docs/报告.md --keep-html
+  python scripts/md_to_pdf.py docs/report.md --keep-html
 """
 
 from __future__ import annotations
 
 import argparse
+import locale
 import os
 import shutil
 import subprocess
@@ -22,6 +28,112 @@ import sys
 import tempfile
 from pathlib import Path
 from urllib.parse import quote
+
+# CLI 提示语言：默认英语；仅中文 locale 或 --lang zh 时用中文，避免英文环境被中文提示干扰。
+_LANG = "en"
+
+# 用户可见文案（帮助、报错、完成提示）。转换逻辑不走这里。
+_MESSAGES: dict[str, dict[str, str]] = {
+    "en": {
+        "parser_desc": "Convert Markdown to PDF (via HTML, Chrome headless print)",
+        "help_markdown": "Input Markdown file path",
+        "help_output": "Output PDF path (default: same name and directory as the Markdown file)",
+        "help_chrome": "Path to the Chrome/Chromium executable (optional)",
+        "help_keep_html": "Keep the intermediate HTML next to the PDF",
+        "help_lang": "CLI language: en or zh (default: English, unless the system locale is Chinese)",
+        "chrome_explicit_missing": "Specified Chrome not found: {path}",
+        "chrome_not_found": (
+            "Google Chrome / Chromium not found. "
+            "Install Chrome, or pass --chrome with the executable path."
+        ),
+        "md_missing_pkg": (
+            "Missing Python package markdown. Install it with:\n"
+            "  pip install markdown\n"
+            "or in a project venv:\n"
+            "  .venv/bin/pip install markdown"
+        ),
+        "chrome_pdf_fail": "Chrome failed to generate PDF (exit={code}).\n{detail}",
+        "md_not_found": "Markdown file not found: {path}",
+        "error_prefix": "Error: {exc}",
+        "done": "Wrote: {path} ({size:.1f} KB)",
+    },
+    "zh": {
+        "parser_desc": "将 Markdown 转为 PDF（经 HTML，由 Chrome 无头打印）",
+        "help_markdown": "输入 Markdown 文件路径",
+        "help_output": "输出 PDF 路径（默认: 与 Markdown 同名、同目录）",
+        "help_chrome": "Chrome/Chromium 可执行文件路径（可选）",
+        "help_keep_html": "保留中间 HTML 文件（与 PDF 同目录）",
+        "help_lang": "命令行提示语言：en 或 zh（默认英语；系统语言为中文时用中文）",
+        "chrome_explicit_missing": "指定的 Chrome 不存在: {path}",
+        "chrome_not_found": (
+            "未找到 Google Chrome / Chromium。"
+            "请安装 Chrome，或用 --chrome 指定可执行文件路径。"
+        ),
+        "md_missing_pkg": (
+            "缺少依赖 markdown。请先执行：\n"
+            "  pip install markdown\n"
+            "或在项目虚拟环境中：\n"
+            "  .venv/bin/pip install markdown"
+        ),
+        "chrome_pdf_fail": "Chrome 生成 PDF 失败（exit={code}）。\n{detail}",
+        "md_not_found": "找不到 Markdown 文件: {path}",
+        "error_prefix": "错误: {exc}",
+        "done": "已生成: {path} ({size:.1f} KB)",
+    },
+}
+
+
+def _looks_chinese(tag: str) -> bool:
+    """判断 locale / --lang 值是否表示中文。"""
+    # LANGUAGE=zh_CN:en 只看第一段
+    first = tag.strip().lower().replace("-", "_").split(":")[0]
+    return first == "zh" or first.startswith("zh_") or first.startswith("chinese")
+
+
+def peek_cli_lang(argv: list[str] | None) -> str | None:
+    """在 argparse 之前读取 --lang，以便 -h 帮助文本也用对语言。"""
+    args = list(sys.argv[1:] if argv is None else argv)
+    for index, item in enumerate(args):
+        if item == "--lang" and index + 1 < len(args) and not args[index + 1].startswith("-"):
+            return args[index + 1]
+        if item.startswith("--lang="):
+            return item.split("=", 1)[1]
+    return None
+
+
+def detect_lang(cli_lang: str | None = None) -> str:
+    """解析提示语言：--lang 优先，否则看 locale；看不出中文则英语。"""
+    if cli_lang:
+        return "zh" if _looks_chinese(cli_lang) else "en"
+    for key in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
+        value = os.environ.get(key) or ""
+        # C/POSIX 视为未设置，继续往下探
+        if not value or value == "C" or value == "POSIX" or value.startswith("C."):
+            continue
+        return "zh" if _looks_chinese(value) else "en"
+    # Windows 常没有 LANG：启用用户默认 locale 后再判断，看不出中文则英语
+    try:
+        locale.setlocale(locale.LC_CTYPE, "")
+    except locale.Error:
+        pass
+    try:
+        loc = locale.getlocale()[0] or ""
+    except Exception:
+        loc = ""
+    return "zh" if _looks_chinese(loc) else "en"
+
+
+def set_lang(lang: str) -> None:
+    """设置当前 CLI 提示语言。"""
+    global _LANG
+    _LANG = "zh" if lang == "zh" else "en"
+
+
+def t(key: str, **kwargs: object) -> str:
+    """取当前语言的提示文案；缺键时回退到英语。"""
+    table = _MESSAGES.get(_LANG) or _MESSAGES["en"]
+    text = table.get(key) or _MESSAGES["en"][key]
+    return text.format(**kwargs) if kwargs else text
 
 # macOS / 常见 Linux 下 Chrome 可执行文件候选路径（顺序保持不变，避免改变已有探测结果）
 CHROME_CANDIDATES = [
@@ -181,7 +293,7 @@ def find_chrome(explicit: str | None = None) -> Path:
         path = Path(explicit).expanduser()
         if path.is_file():
             return path
-        raise FileNotFoundError(f"指定的 Chrome 不存在: {path}")
+        raise FileNotFoundError(t("chrome_explicit_missing", path=path))
 
     # 先走固定路径（macOS/Linux 原有候选），再补 Windows 常见路径，最后才查 PATH
     for candidate in CHROME_CANDIDATES + _windows_chrome_candidates():
@@ -192,10 +304,7 @@ def find_chrome(explicit: str | None = None) -> Path:
     if from_path is not None:
         return from_path
 
-    raise FileNotFoundError(
-        "未找到 Google Chrome / Chromium。"
-        "请安装 Chrome，或用 --chrome 指定可执行文件路径。"
-    )
+    raise FileNotFoundError(t("chrome_not_found"))
 
 
 def md_to_html(md_text: str, title: str) -> str:
@@ -203,12 +312,7 @@ def md_to_html(md_text: str, title: str) -> str:
     try:
         import markdown
     except ImportError as exc:
-        raise SystemExit(
-            "缺少依赖 markdown。请先执行：\n"
-            "  pip install markdown\n"
-            "或在项目虚拟环境中：\n"
-            "  .venv/bin/pip install markdown"
-        ) from exc
+        raise SystemExit(t("md_missing_pkg")) from exc
 
     # tables: 表格；fenced_code: 代码块；nl2br/sane_lists: 列表与换行更贴近原文
     body = markdown.markdown(
@@ -256,7 +360,7 @@ def html_to_pdf(chrome: Path, html_path: Path, pdf_path: Path) -> None:
     if result.returncode != 0 or not pdf_path.is_file():
         detail = (result.stderr or result.stdout or "").strip()
         raise RuntimeError(
-            f"Chrome 生成 PDF 失败（exit={result.returncode}）。\n{detail}"
+            t("chrome_pdf_fail", code=result.returncode, detail=detail)
         )
 
 
@@ -269,7 +373,7 @@ def convert(
 ) -> Path:
     """执行完整转换流程，返回生成的 PDF 路径。"""
     if not md_path.is_file():
-        raise FileNotFoundError(f"找不到 Markdown 文件: {md_path}")
+        raise FileNotFoundError(t("md_not_found", path=md_path))
 
     chrome = find_chrome(chrome_bin)
     md_text = md_path.read_text(encoding="utf-8")
@@ -298,33 +402,44 @@ def convert(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="将 Markdown 转为 PDF（经 HTML，由 Chrome 无头打印）",
+        description=t("parser_desc"),
     )
     parser.add_argument(
         "markdown",
-        help="输入 Markdown 文件路径",
+        help=t("help_markdown"),
     )
     parser.add_argument(
         "-o",
         "--output",
         default=None,
-        help="输出 PDF 路径（默认: 与 Markdown 同名、同目录）",
+        help=t("help_output"),
     )
     parser.add_argument(
         "--chrome",
         default=None,
-        help="Chrome/Chromium 可执行文件路径（可选）",
+        help=t("help_chrome"),
     )
     parser.add_argument(
         "--keep-html",
         action="store_true",
-        help="保留中间 HTML 文件（与 PDF 同目录）",
+        help=t("help_keep_html"),
+    )
+    parser.add_argument(
+        "--lang",
+        choices=("en", "zh"),
+        default=None,
+        help=t("help_lang"),
     )
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
+    # 先定语言，再 argparse，这样 --help 也跟 locale / --lang 一致
+    set_lang(detect_lang(peek_cli_lang(argv)))
     args = parse_args(argv)
+    if args.lang:
+        set_lang(detect_lang(args.lang))
+
     md_path = Path(args.markdown).expanduser()
     if not md_path.is_absolute():
         md_path = (Path.cwd() / md_path).resolve()
@@ -343,11 +458,11 @@ def main(argv: list[str] | None = None) -> int:
             keep_html=args.keep_html,
         )
     except (FileNotFoundError, RuntimeError) as exc:
-        print(f"错误: {exc}", file=sys.stderr)
+        print(t("error_prefix", exc=exc), file=sys.stderr)
         return 1
 
     size_kb = out.stat().st_size / 1024
-    print(f"已生成: {out} ({size_kb:.1f} KB)")
+    print(t("done", path=out, size=size_kb))
     return 0
 
 

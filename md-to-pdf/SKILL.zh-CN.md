@@ -66,6 +66,7 @@ python3 -m pip install markdown
 | `-o` / `--output` | 可选，输出 `.pdf`（默认同名同目录） |
 | `--keep-html` | 保留中间 HTML，便于排查排版 |
 | `--chrome` | 指定 Chrome / Chromium 可执行文件 |
+| `--lang` | 命令行提示语言：`en` 或 `zh`（默认英语；系统语言为中文时用中文） |
 
 ## 注意
 

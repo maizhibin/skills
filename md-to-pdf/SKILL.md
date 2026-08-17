@@ -67,6 +67,7 @@ Dependencies are listed in `requirements.txt` in this skill directory. Re-run wi
 | `-o` / `--output` | Optional. Output `.pdf` (default: same name, same directory) |
 | `--keep-html` | Keep the intermediate HTML for layout debugging |
 | `--chrome` | Path to the Chrome / Chromium binary |
+| `--lang` | CLI message language: `en` or `zh` (default: English, unless the system locale is Chinese) |
 
 ## Notes
 
